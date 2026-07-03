@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="東美連絡帳">
 <meta name="theme-color" content="#1f3a5f">
 <link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <title>東美 連絡帳</title>
 <style>
   /* ============ Reset & base ============ */
@@ -69,6 +70,11 @@
   .search-box input:focus {
     border-color: #1f3a5f;
     background: #ffffff;
+  }
+  .search-box input::-webkit-search-cancel-button,
+  .search-box input::-webkit-search-decoration {
+    -webkit-appearance: none;
+    display: none;
   }
   .search-box::before {
     content: "";
@@ -392,6 +398,7 @@
     max-width: 600px;
     max-height: 90vh;
     max-height: 90dvh;
+    max-height: calc(var(--vvh, 100dvh) * 0.92);
     display: flex;
     flex-direction: column;
     overflow: hidden;

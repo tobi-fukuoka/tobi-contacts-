@@ -9,15 +9,15 @@
   "lang": "ja",
   "icons": [
     {
-      "src": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%231f3a5f'/><text x='50%25' y='62%25' text-anchor='middle' font-family='-apple-system,Hiragino Sans,sans-serif' font-size='220' font-weight='600' fill='white'>東</text></svg>",
+      "src": "./icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%231f3a5f'/><text x='50%25' y='62%25' text-anchor='middle' font-family='-apple-system,Hiragino Sans,sans-serif' font-size='220' font-weight='600' fill='white'>東</text></svg>",
+      "src": "./icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     }
   ]

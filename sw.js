@@ -3,12 +3,15 @@
 // バージョンを上げると古いキャッシュを破棄して再キャッシュ
 // ============================================================
 
-const CACHE_VERSION = 'tobi-contacts-v7';
+const CACHE_VERSION = 'tobi-contacts-v8';
 const CACHE_FILES = [
   './',
   './index.html',
   './app.js',
   './manifest.json',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {

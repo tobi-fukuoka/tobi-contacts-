@@ -528,15 +528,14 @@ function escapeVCardValue(s) {
 }
 
 function foldLine(line) {
-  // Fold at 75 octets per line per RFC 6350
-  if (line.length <= 75) return line;
+  // Fold long lines per RFC 6350. Split on code points (Array.from) so
+  // surrogate pairs (emoji etc.) are never cut in half.
+  const chars = Array.from(line);
+  if (chars.length <= 75) return line;
   const out = [];
-  let i = 0;
-  while (i < line.length) {
-    const chunk = line.substring(i, i + 75);
-    if (i === 0) out.push(chunk);
-    else out.push(' ' + chunk);
-    i += 75;
+  for (let i = 0; i < chars.length; i += 75) {
+    const chunk = chars.slice(i, i + 75).join('');
+    out.push(i === 0 ? chunk : ' ' + chunk);
   }
   return out.join('\r\n');
 }
@@ -657,11 +656,17 @@ function buildContactSubline(c, query) {
 
 function renderList() {
   const pane = document.getElementById('list-pane');
-  const empty = document.getElementById('list-empty');
 
   if (state.contacts.length === 0) {
-    pane.innerHTML = '';
-    pane.appendChild(empty);
+    // Rebuild the empty state from scratch — the original element is
+    // destroyed once the list has rendered, so re-using a reference would
+    // crash after deleting all contacts.
+    pane.innerHTML = `
+      <div class="list-empty">
+        <p>連絡先がまだありません</p>
+        <button class="btn btn-ghost" id="empty-import">vCardファイルから取り込む</button>
+      </div>
+    `;
     return;
   }
 
@@ -830,9 +835,9 @@ function renderDetail() {
       ${rows.length ? rows.join('') : '<div class="detail-empty" style="height:auto;padding:24px;">登録情報がありません</div>'}
     </div>
   `;
-
-  // Show detail pane on narrow
-  document.getElementById('detail-pane').classList.add('show');
+  // NOTE: the narrow-layout 'show' class is managed at explicit navigation
+  // points (list tap, back button, delete) — not here — so re-renders from
+  // search typing etc. don't slide the detail pane over the list.
 }
 
 function render() {
@@ -871,6 +876,7 @@ function enterSelectionMode() {
   }
   state.selectionMode = true;
   state.selectedIds = new Set();
+  document.getElementById('detail-pane').classList.remove('show');
   render();
 }
 
@@ -928,6 +934,7 @@ async function deleteSelected() {
   }
   state.selectedIds = new Set();
   state.selectionMode = false;
+  document.getElementById('detail-pane').classList.remove('show');
   render();
   showToast(`${count}件を削除しました`);
 }
@@ -1126,6 +1133,7 @@ async function deleteCurrent() {
   state.contacts = state.contacts.filter(c => c.id !== id);
   if (state.selectedId === id) state.selectedId = null;
   closeEdit();
+  document.getElementById('detail-pane').classList.remove('show');
   render();
   showToast('削除しました');
 }
@@ -1248,25 +1256,53 @@ async function importFiles(files) {
 }
 
 // ---------- Export ----------
-function exportAllAsVCard() {
+async function exportAllAsVCard() {
   if (state.contacts.length === 0) {
     showToast('連絡先がありません');
     return;
   }
-  const vcfData = state.contacts.map(c => generateVCard(c)).join('\r\n');
-  // Prepend BOM for compatibility with apps that don't auto-detect UTF-8
-  const blob = new Blob(['\uFEFF' + vcfData], { type: 'text/vcard;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
+
+  // Export in furigana order for a tidy, predictable file
+  const sorted = [...state.contacts].sort((a, b) => {
+    const ka = normalizeForSearch(getSortKey(a));
+    const kb = normalizeForSearch(getSortKey(b));
+    if (ka < kb) return -1;
+    if (ka > kb) return 1;
+    return 0;
+  });
+
+  const vcfData = sorted.map(c => generateVCard(c)).join('\r\n') + '\r\n';
   const now = new Date();
   const ts = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+  const filename = `連絡先_${ts}.vcf`;
+  // BOM for compatibility with apps that don't auto-detect UTF-8
+  const blob = new Blob(['\uFEFF' + vcfData], { type: 'text/vcard;charset=utf-8' });
+
+  // Prefer the iPad share sheet: the user can pick
+  //  「ファイルに保存」→ 好きなフォルダ（例:「連絡先」）に保管
+  //  「メール」      → vcfが添付された状態でメール作成 → PCへ送信
+  try {
+    const file = new File([blob], filename, { type: 'text/vcard' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename });
+      showToast(`${sorted.length}件を書き出しました`);
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return; // user closed the share sheet
+    // otherwise fall through to plain download
+  }
+
+  // Fallback (PC browsers etc.): normal download
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
   a.href = url;
-  a.download = `連絡先_${ts}.vcf`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  showToast(`${state.contacts.length}件を書き出しました`);
+  showToast(`${sorted.length}件を書き出しました`);
 }
 
 // ---------- Toast & Confirm ----------
@@ -1336,6 +1372,8 @@ function setupEvents() {
     } else {
       state.selectedId = item.dataset.id;
       render();
+      // Slide the detail pane in on narrow layouts (explicit user tap only)
+      document.getElementById('detail-pane').classList.add('show');
     }
   });
 
@@ -1443,6 +1481,16 @@ async function boot() {
   }
   setupEvents();
   render();
+
+  // Track the visual viewport so modals shrink when the iPad keyboard opens,
+  // keeping the save button reachable.
+  if (window.visualViewport) {
+    const setVVH = () => {
+      document.documentElement.style.setProperty('--vvh', window.visualViewport.height + 'px');
+    };
+    window.visualViewport.addEventListener('resize', setVVH);
+    setVVH();
+  }
 
   // Register service worker
   if ('serviceWorker' in navigator) {
