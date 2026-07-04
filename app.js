@@ -1302,7 +1302,7 @@ async function exportAllAsVCard() {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  showToast(`${sorted.length}件を書き出しました`);
+  showToast(`共有シート非対応のため通常保存しました（${sorted.length}件）`);
 }
 
 // ---------- Toast & Confirm ----------

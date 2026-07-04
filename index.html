@@ -46,14 +46,35 @@
     padding: 12px 16px;
     display: grid;
     grid-template-columns: auto 1fr auto;
+    grid-template-areas: "title search actions";
     gap: 12px;
     align-items: center;
     padding-top: max(12px, env(safe-area-inset-top));
+  }
+  .header-title { grid-area: title; }
+  .search-box { grid-area: search; }
+  .header-actions { grid-area: actions; }
+
+  /* 縦向きなど狭い画面ではヘッダーを2段にして検索窓をフル幅で確保 */
+  @media (max-width: 899px) {
+    .header {
+      grid-template-columns: 1fr auto;
+      grid-template-areas:
+        "title actions"
+        "search search";
+      row-gap: 10px;
+    }
   }
   .header-title {
     font-size: 17px;
     font-weight: 600;
     letter-spacing: 0.02em;
+  }
+  .header-title .ver {
+    font-size: 11px;
+    font-weight: 400;
+    color: #a8a8ad;
+    margin-left: 2px;
   }
   .search-box {
     position: relative;
@@ -155,6 +176,18 @@
     .main {
       grid-template-columns: 36px 1fr;
     }
+    /* Header wraps to two rows so the search box gets full width
+       instead of being squeezed out by the buttons */
+    .header {
+      grid-template-columns: 1fr auto;
+      grid-template-areas:
+        "title actions"
+        "search search";
+      row-gap: 10px;
+    }
+    .header-title { grid-area: title; align-self: center; }
+    .header-actions { grid-area: actions; }
+    .search-box { grid-area: search; }
     .detail-pane {
       position: fixed;
       inset: 0;
@@ -553,7 +586,7 @@
 <div id="app">
   <!-- Header -->
   <header class="header">
-    <div class="header-title">東美 連絡帳</div>
+    <div class="header-title">東美 連絡帳 <span class="ver">v9</span></div>
     <div class="search-box">
       <input id="search-input" type="search" placeholder="名前・フリガナ・電話・会社・メモから検索" autocomplete="off" spellcheck="false">
       <button class="search-clear" id="search-clear" aria-label="クリア">×</button>
