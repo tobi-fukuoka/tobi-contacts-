@@ -1182,6 +1182,52 @@ function isDuplicate(newCard, existing) {
   return null;
 }
 
+// Decide what to add vs overwrite for an import batch.
+// Duplicates (same name + same phone) are OVERWRITTEN with the imported data,
+// keeping the existing record's id so no second copy is created.
+// Duplicates inside the same file: the later entry wins.
+function planImport(cards, existing) {
+  const toAdd = [];
+  const toUpdate = [];
+  const logs = [];
+  let overwritten = 0;
+
+  for (const card of cards) {
+    const clean = sanitizeContact(card);
+    clean._searchIndex = buildSearchIndex(clean);
+
+    // Duplicate within this import batch → replace with the later entry
+    let list = null;
+    let dup = isDuplicate(clean, toAdd);
+    if (dup) { list = toAdd; }
+    else {
+      dup = isDuplicate(clean, toUpdate);
+      if (dup) list = toUpdate;
+    }
+    if (dup) {
+      clean.id = dup.id;
+      clean.createdAt = dup.createdAt;
+      list[list.indexOf(dup)] = clean;
+      overwritten++;
+      logs.push(`  ↻ 上書き: ${displayName(clean)}`);
+      continue;
+    }
+
+    // Duplicate against existing contacts → overwrite in place
+    const ex = isDuplicate(clean, existing);
+    if (ex) {
+      clean.id = ex.id;
+      clean.createdAt = ex.createdAt;
+      toUpdate.push(clean);
+      overwritten++;
+      logs.push(`  ↻ 上書き: ${displayName(clean)}`);
+    } else {
+      toAdd.push(clean);
+    }
+  }
+  return { toAdd, toUpdate, logs, overwritten };
+}
+
 async function importFiles(files) {
   const resultEl = document.getElementById('import-result');
   const summaryEl = document.getElementById('import-summary');
@@ -1193,7 +1239,7 @@ async function importFiles(files) {
   doneBtn.style.display = 'none';
 
   let added = 0;
-  let skipped = 0;
+  let overwritten = 0;
   let parseError = 0;
   const logs = [];
 
@@ -1220,23 +1266,21 @@ async function importFiles(files) {
 
     logs.push(`― ${file.name} [${encoding}]: ${cards.length}件 検出`);
 
-    const toAdd = [];
-    for (const card of cards) {
-      const dup = isDuplicate(card, state.contacts.concat(toAdd));
-      if (dup) {
-        skipped++;
-        logs.push(`  ⊘ 重複でスキップ: ${displayName(card)}`);
-        continue;
-      }
-      card._searchIndex = buildSearchIndex(card);
-      toAdd.push(card);
-    }
+    const plan = planImport(cards, state.contacts);
+    logs.push(...plan.logs);
 
-    if (toAdd.length) {
+    const all = plan.toAdd.concat(plan.toUpdate);
+    if (all.length) {
       try {
-        await dbPutMany(toAdd);
-        state.contacts.push(...toAdd);
-        added += toAdd.length;
+        await dbPutMany(all);
+        state.contacts.push(...plan.toAdd);
+        for (const u of plan.toUpdate) {
+          const idx = state.contacts.findIndex(c => c.id === u.id);
+          if (idx >= 0) state.contacts[idx] = u;
+          else state.contacts.push(u);
+        }
+        added += plan.toAdd.length;
+        overwritten += plan.overwritten;
       } catch (e) {
         parseError++;
         logs.push(`✗ 保存エラー: ${e.message}`);
@@ -1246,7 +1290,7 @@ async function importFiles(files) {
 
   const lines = [];
   lines.push(`<strong>追加: ${added}件</strong>`);
-  if (skipped > 0) lines.push(`スキップ: ${skipped}件`);
+  if (overwritten > 0) lines.push(`上書き: ${overwritten}件`);
   if (parseError > 0) lines.push(`エラー: ${parseError}件`);
   summaryEl.innerHTML = lines.join('　');
   logEl.textContent = logs.join('\n');
