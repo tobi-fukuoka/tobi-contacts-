@@ -1378,10 +1378,27 @@ function showConfirm(title, message) {
 }
 
 // ---------- Event wiring ----------
+// 縦向き(狭い画面)かどうか。CSSの @media (max-width: 899px) と揃える
+const narrowMQ = window.matchMedia('(max-width: 899px)');
+function hideDetailOverlay() {
+  document.getElementById('detail-pane').classList.remove('show');
+}
+
 function setupEvents() {
+  // 横⇔縦の切り替え時は詳細の重ね表示を必ず閉じる。
+  // 横画面で連絡先をタップすると 'show' が付いたまま残り、縦にした途端
+  // 検索入力のたびに前回の詳細カードがスライドして被さる不具合の対策。
+  const onLayoutChange = () => hideDetailOverlay();
+  if (narrowMQ.addEventListener) narrowMQ.addEventListener('change', onLayoutChange);
+  else if (narrowMQ.addListener) narrowMQ.addListener(onLayoutChange);
+  window.addEventListener('orientationchange', onLayoutChange);
+
   // Search
   const searchInput = document.getElementById('search-input');
+  // 検索窓を触ったら一覧を見たいはずなので、詳細の重ね表示は閉じる
+  searchInput.addEventListener('focus', hideDetailOverlay);
   searchInput.addEventListener('input', (e) => {
+    hideDetailOverlay();
     state.searchQuery = e.target.value;
     render();
   });
@@ -1416,8 +1433,11 @@ function setupEvents() {
     } else {
       state.selectedId = item.dataset.id;
       render();
-      // Slide the detail pane in on narrow layouts (explicit user tap only)
-      document.getElementById('detail-pane').classList.add('show');
+      // Slide the detail pane in on narrow layouts (explicit user tap only).
+      // 横画面(2ペイン)では付けない＝縦にしたとき残らないようにする
+      if (narrowMQ.matches) {
+        document.getElementById('detail-pane').classList.add('show');
+      }
     }
   });
 

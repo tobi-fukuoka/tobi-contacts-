@@ -3,7 +3,7 @@
 // バージョンを上げると古いキャッシュを破棄して再キャッシュ
 // ============================================================
 
-const CACHE_VERSION = 'tobi-contacts-v10';
+const CACHE_VERSION = 'tobi-contacts-v11';
 const CACHE_FILES = [
   './',
   './index.html',
