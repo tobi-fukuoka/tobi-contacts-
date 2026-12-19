@@ -1120,7 +1120,16 @@ function sanitizeContact(d) {
   };
 }
 
+// 画面を閉じる前に入力欄のフォーカスを外す。
+// フォーカスが付いたまま display:none にすると、iPad では次に検索欄を
+// タップしてもキーボードが出ないことがあるため。
+function blurActive() {
+  const el = document.activeElement;
+  if (el && el !== document.body && typeof el.blur === 'function') el.blur();
+}
+
 function closeEdit() {
+  blurActive();
   document.getElementById('edit-modal').classList.remove('show');
 }
 
@@ -1368,6 +1377,7 @@ function showConfirm(title, message) {
     const onCancel = () => { cleanup(); resolve(false); };
     const onOk = () => { cleanup(); resolve(true); };
     function cleanup() {
+      blurActive();
       modal.classList.remove('show');
       document.getElementById('confirm-cancel').removeEventListener('click', onCancel);
       document.getElementById('confirm-ok').removeEventListener('click', onOk);
@@ -1397,6 +1407,16 @@ function setupEvents() {
   const searchInput = document.getElementById('search-input');
   // 検索窓を触ったら一覧を見たいはずなので、詳細の重ね表示は閉じる
   searchInput.addEventListener('focus', hideDetailOverlay);
+  // iPad でキーボードの「閉じる」キーで下げると、検索欄にフォーカスが
+  // 残ったままになり、再タップしてもキーボードが出ないことがある。
+  // フォーカス中なのにキーボードが出ていないときは、いったん外してから
+  // タップ本来の動作でフォーカスし直させる。
+  searchInput.addEventListener('touchstart', () => {
+    if (document.activeElement !== searchInput) return;
+    const vv = window.visualViewport;
+    const keyboardShown = vv ? (window.innerHeight - vv.height) > 100 : false;
+    if (!keyboardShown) searchInput.blur();
+  }, { passive: true });
   searchInput.addEventListener('input', (e) => {
     hideDetailOverlay();
     state.searchQuery = e.target.value;
@@ -1527,6 +1547,7 @@ function openImport() {
   document.getElementById('import-modal').classList.add('show');
 }
 function closeImport() {
+  blurActive();
   document.getElementById('import-modal').classList.remove('show');
 }
 
